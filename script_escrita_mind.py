@@ -156,7 +156,7 @@ def get_top_processos(n=3):
 
 
 def write_header():
-    with open(CSV_PATH, 'w') as csvfile:
+    with open(CSV_PATH, 'w', encoding='utf-8', newline='') as csvfile:
         csv.writer(csvfile, lineterminator='\n').writerow([
             'nome_modelo_cpl',
             'id_fornecedor',
@@ -183,7 +183,7 @@ def write_header():
 
 
 def write_content():
-    with open(CSV_PATH, 'a') as csvfile:
+    with open(CSV_PATH, 'a', encoding='utf-8', newline='') as csvfile:
         csv.writer(csvfile, lineterminator='\n').writerow([
             nome_modelo_cpl,
             id_fornecedor,

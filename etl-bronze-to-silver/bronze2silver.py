@@ -167,7 +167,12 @@ def main():
 
         print(f"\nArquivo: {arquivo_bronze}")
         resposta_csv = s3.get_object(Bucket=BUCKET, Key=arquivo_bronze)
-        conteudo = resposta_csv["Body"].read().decode("utf-8")
+        bruto = resposta_csv["Body"].read()
+        try:
+            conteudo = bruto.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            # CSV antigo gravado pelo Windows (cp1252), antes da captura passar a gravar em utf-8
+            conteudo = bruto.decode("cp1252")
         leitor = csv.DictReader(StringIO(conteudo))
         registros = list(leitor)
         if not registros:
