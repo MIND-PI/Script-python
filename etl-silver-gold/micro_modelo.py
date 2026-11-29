@@ -90,6 +90,7 @@ def _gravar_json(s3, chave, objeto):
     print(f"[{datetime.now()}] Upload realizado com sucesso para: {chave}")
 
 
+
 def _chave_fatos(id_fornecedor, modelo, dia):
     return f"gold/base-capturas/id-empresa-{id_fornecedor}/id-modelo-{modelo}/{dia}.json"
 
@@ -213,6 +214,13 @@ def _recortar(fatos, inicio, fim):
     return fatos[(fatos["captura_em"] >= inicio) & (fatos["captura_em"] < fim)]
 
 
+def excluir_inativos(fatos, inativos):
+    """Tira os CLPs com clp.status = 0, igual ao comparativo de modelos (macro_modelo)."""
+    if fatos.empty or not inativos:
+        return fatos
+    return fatos[~fatos["id_clp"].isin(inativos)]
+
+
 # ----------------------------------------------------------------------------
 # Passo 3: números da tela
 # ----------------------------------------------------------------------------
@@ -331,6 +339,11 @@ def montar_dashboard(periodo, cfg, id_fornecedor, modelo, agora,
         "id_fornecedor": int(id_fornecedor),
         "modelo_clp": int(modelo),
         "janela": {"inicio": inicio, "fim": agora, "anterior_inicio": inicio_anterior},
+        # health e status do modelo: mesma conta do ranking da tela Macro
+        "modelo": {
+            **config.resumo_health_modelo(res["health"]),
+            "health_medio_anterior": config.resumo_health_modelo(res_ant["health"])["health_medio"],
+        },
         "meta_health_score": config.LIMITE_ESTAVEL,
         "limites_status": {"estavel": config.LIMITE_ESTAVEL, "atencao": config.LIMITE_ATENCAO},
         "kpis": {
@@ -360,7 +373,7 @@ def montar_dashboard(periodo, cfg, id_fornecedor, modelo, agora,
 # ----------------------------------------------------------------------------
 # Função que a main.py chama
 # ----------------------------------------------------------------------------
-def atualizar(s3, id_fornecedor, df_empresa, agora=None):
+def atualizar(s3, id_fornecedor, df_empresa, agora=None, inativos=None):
     """df_empresa = linhas da silver deste fornecedor (todos os CLPs e modelos)."""
     agora = pd.Timestamp(agora or datetime.now(timezone.utc))
     if agora.tzinfo is None:
@@ -375,8 +388,15 @@ def atualizar(s3, id_fornecedor, df_empresa, agora=None):
         print("Nenhum modelo com dados na base de capturas.")
         return
 
+    # a base de capturas guarda todos os CLPs (histórico), mas a tela só considera os ativos
+    if inativos is None:
+        inativos = config.carregar_clps_inativos()
+
     maior_janela = max(cfg["duracao"] for cfg in PERIODOS.values()) * 2
-    base = {m: carregar_fatos(s3, id_fornecedor, m, agora - maior_janela) for m in modelos}
+    base = {
+        m: excluir_inativos(carregar_fatos(s3, id_fornecedor, m, agora - maior_janela), inativos)
+        for m in modelos
+    }
 
     for periodo, cfg in PERIODOS.items():
         inicio = agora - cfg["duracao"]
