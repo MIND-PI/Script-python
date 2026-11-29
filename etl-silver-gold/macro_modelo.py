@@ -260,7 +260,8 @@ def montar_dashboard(periodo, cfg, id_fornecedor, filtro, agora,
                 "unidades_com_alerta": com_alerta[componente],
                 "unidades": n,
             }
-        saude = _media(sub["health"])
+        resumo_modelo = config.resumo_health_modelo(sub["health"])  # mesma conta da tela Micro
+        saude = resumo_modelo["health_medio"]
         crit = int((sub["status"] == "Crítico").sum())
         pct_alerta = {c: _pct(com_alerta[c], n) for c in COMPONENTES}
 
@@ -269,7 +270,7 @@ def montar_dashboard(periodo, cfg, id_fornecedor, filtro, agora,
             "nome": None,  # TODO: nome do modelo (a validar)
             "unidades": n,
             "health_medio": saude,
-            "status": config.classificar_health(saude),
+            "status": resumo_modelo["status"],
             "tendencia": tendencia.get(int(modelo), {"delta": None, "categoria": "sem_dados"}),
             "pior_componente": pior,
             "criticos": {"quantidade": crit, "pct": _pct(crit, n)},
